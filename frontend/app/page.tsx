@@ -1,65 +1,168 @@
-import Image from "next/image";
+'use client'
+
+import { useEffect, useState } from 'react'
 
 export default function Home() {
+  const [candle1, setCandle1] = useState(true)
+  const [candle2, setCandle2] = useState(true)
+  const [showMessage, setShowMessage] = useState(false)
+
+  const playBlowSound = () => {
+    const AudioContext =
+      window.AudioContext || (window as any).webkitAudioContext
+    const context = new AudioContext()
+
+    fetch('/sounds/breath.mp3')
+      .then((res) => res.arrayBuffer())
+      .then((buffer) => context.decodeAudioData(buffer))
+      .then((audioBuffer) => {
+        const source = context.createBufferSource()
+        source.buffer = audioBuffer
+
+        const gainNode = context.createGain()
+        gainNode.gain.value = 1.6
+
+        source.connect(gainNode)
+        gainNode.connect(context.destination)
+        source.start(0)
+      })
+  }
+
+  const playClapSound = () => {
+    const AudioContext =
+      window.AudioContext || (window as any).webkitAudioContext
+    const context = new AudioContext()
+
+    fetch('/sounds/cheers.mp3')
+      .then((res) => res.arrayBuffer())
+      .then((buffer) => context.decodeAudioData(buffer))
+      .then((audioBuffer) => {
+        const source = context.createBufferSource()
+        source.buffer = audioBuffer
+
+        const gainNode = context.createGain()
+        gainNode.gain.value = 1.0
+
+        source.connect(gainNode)
+        gainNode.connect(context.destination)
+        source.start(0)
+      })
+  }
+
+  const allOff = !candle1 && !candle2
+
+  // 🎉 両方消えたら発火
+  useEffect(() => {
+    if (!allOff) return
+
+    const timer = setTimeout(() => {
+      setShowMessage(true)
+      playClapSound()
+    }, 800) // ← 少し間を置く
+
+    return () => clearTimeout(timer)
+  }, [allOff])
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="w-screen h-screen flex items-center justify-center bg-black">
+      <div className="relative z-10 flex flex-col items-center">
+        <div className="flex gap-12 mb-4">
+          <Candle
+            lit={candle1}
+            onBlow={() => {
+              playBlowSound()
+              setCandle1(false)
+            }}
+          />
+          <Candle
+            lit={candle2}
+            onBlow={() => {
+              playBlowSound()
+              setCandle2(false)
+            }}
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* ケーキ */}
+        <div className="w-48 h-24 bg-pink-300 rounded-b-2xl relative">
+          <div className="absolute -top-4 left-0 w-full h-6 bg-white rounded-2xl" />
         </div>
-      </main>
-    </div>
-  );
+
+        {/* 🎉 メッセージ */}
+        {showMessage && (
+          <div className="mt-12 text-white text-4xl font-bold animate-fade-in-soft">
+            🎂 誕生日おめでとー！
+          </div>
+        )}
+      </div>
+    </main>
+  )
 }
+
+
+
+function Candle({
+  lit,
+  onBlow,
+}: {
+  lit: boolean
+  onBlow: () => void
+}) {
+  const [isBlowing, setIsBlowing] = useState(false)
+  const [showSmoke, setShowSmoke] = useState(false)
+
+  const handleClick = () => {
+    if (!lit || isBlowing) return
+
+    setIsBlowing(true)
+    onBlow()
+
+    // 🔥 炎が消えるアニメ時間
+    setTimeout(() => {
+      setShowSmoke(true)
+    }, 150)
+
+    // 💨 煙を消す
+    setTimeout(() => {
+      setShowSmoke(false)
+    }, 800)
+  }
+
+  return (
+    <div
+      className="relative flex flex-col items-center cursor-pointer"
+      onClick={handleClick}
+    >
+      <div className="relative h-[88px] flex flex-col items-center">
+        {/* 炎 */}
+        {lit && (
+          <div
+            className={`
+              absolute -top-2
+              w-4 h-6
+              bg-orange-400
+              rounded-full
+              blur-sm
+              shadow-[0_0_20px_rgba(255,160,60,0.9)]
+              transition-all duration-150
+              ${
+                isBlowing
+                  ? 'scale-150 opacity-0'
+                  : 'scale-100 opacity-100 animate-pulse'
+              }
+            `}
+          />
+        )}
+
+        {/* 💨 煙 */}
+        {showSmoke && (
+          <div className="absolute -top-4 w-6 h-6 rounded-full bg-gray-300 opacity-70 animate-smoke" />
+        )}
+
+        {/* 蝋燭本体 */}
+        <div className="mt-6 w-3 h-16 bg-white rounded" />
+      </div>
+    </div>
+  )
+}
+
